@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>正文提取</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <p id="status" role="status" data-tone="busy">正在提取…</p>
+  <p id="detail"></p>
+  <main id="article" hidden>
+    <h1 id="title"></h1>
+    <p id="meta"></p>
+    <p id="notice"></p>
+    <div role="tablist" aria-label="查看方式">
+      <button id="tab-source" role="tab" aria-controls="source" aria-selected="true">原文</button>
+      <button id="tab-preview" role="tab" aria-controls="preview" aria-selected="false" tabindex="-1">预览</button>
+    </div>
+    <div id="source" class="panel" role="tabpanel" aria-labelledby="tab-source" tabindex="0"></div>
+    <div id="preview" class="panel" role="tabpanel" aria-labelledby="tab-preview" tabindex="0" hidden></div>
+    <footer>
+      <button id="copy" class="primary">复制 Markdown</button>
+      <button id="download">下载 .md</button>
+    </footer>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

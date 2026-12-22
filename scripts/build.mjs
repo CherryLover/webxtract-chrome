@@ -10,7 +10,7 @@ process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 rmSync('dist', { recursive: true, force: true })
 
 await build({
-  entryPoints: ['src/popup.js'],
+  entryPoints: ['src/popup/popup.js'],
   outfile: 'dist/popup.js',
   bundle: true,
   minify: true,
@@ -20,8 +20,8 @@ await build({
   plugins: [webxtractBrowser],
 })
 
-for (const file of ['manifest.json', 'popup.html', 'popup.css', 'icons']) {
-  cpSync(`src/${file}`, `dist/${file}`, { recursive: true, filter: path => !path.endsWith('.svg') })
+for (const [from, to] of [['manifest.json'], ['popup/popup.html', 'popup.html'], ['popup/popup.css', 'popup.css'], ['icons']]) {
+  cpSync(`src/${from}`, `dist/${to ?? from}`, { recursive: true, filter: path => !path.endsWith('.svg') })
 }
 cpSync('LICENSE', 'dist/LICENSE')
 cpSync('node_modules/webxtract/THIRD_PARTY_LICENSES.txt', 'dist/THIRD_PARTY_LICENSES.txt')

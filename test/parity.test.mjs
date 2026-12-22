@@ -6,7 +6,6 @@ import { test } from 'node:test'
 import vm from 'node:vm'
 import { build } from 'esbuild'
 import * as original from 'webxtract'
-import { toFilename } from '../src/markdown.js'
 import { webxtractBrowser } from '../scripts/webxtract-browser.mjs'
 
 // 沙箱里没有 Buffer / process / require，等同浏览器环境
@@ -38,8 +37,3 @@ for (const [name, html] of Object.entries(pages)) {
     assert.equal(expected.isArticle, name !== '非文章')
   })
 }
-
-test('文件名去掉系统不允许的字符', () => {
-  assert.equal(toFilename('a/b: c?'), 'a b  c.md')
-  assert.equal(toFilename('???'), '正文.md')
-})

@@ -1,14 +1,17 @@
 /* ============================================================
- * 当前标签页 → { url, title, authors, publishedAt, body, isFallback }
+ * 当前标签页 → 文章；唯一接触 chrome.* 和 webxtract 的地方
  * ============================================================ */
 import { extract } from 'webxtract'
+import { buildArticle } from './article.js'
 
 // 在网页里执行，必须自包含，不能引用外部变量
 const snapshot = () => ({
   url: location.href,
+  base: document.baseURI,
   title: document.title,
   html: document.documentElement.outerHTML,
   text: document.body?.innerText ?? '',
+  images: [...document.querySelectorAll('img')].map(img => img.complete && img.naturalWidth ? [img.naturalWidth, img.naturalHeight] : ['', '']),
 })
 
 async function readActiveTab() {
@@ -18,16 +21,9 @@ async function readActiveTab() {
   return result
 }
 
-async function runModel({ html, url }) {
-  return extract(html, { url })
-    .catch(cause => { throw new Error('提取失败', { cause }) })
-}
-
-// webxtract 判定「不是文章」时不返回正文，此时退回整页可见文字
 export async function readArticle() {
   const page = await readActiveTab()
-  const { title, authors, publishedAt, bodyText } = await runModel(page)
-  const body = bodyText ?? page.text.trim()
-  if (!body) throw new Error('这个页面没有可提取的文字')
-  return { url: page.url, title: title ?? page.title, authors, publishedAt, body, isFallback: !bodyText }
+  const result = await extract(page.html, { url: page.url })
+    .catch(cause => { throw new Error('提取失败', { cause }) })
+  return buildArticle(page, result)
 }

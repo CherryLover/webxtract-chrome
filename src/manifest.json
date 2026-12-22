@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "webxtract 正文提取",
-  "version": "0.1.0",
-  "description": "点一下图标，当前网页的正文就进剪贴板。全部在本地完成，不联网。",
+  "version": "0.2.0",
+  "description": "点一下图标，当前网页的正文就以 Markdown 进剪贴板。提取全部在本地完成。",
   "minimum_chrome_version": "120",
   "permissions": ["activeTab", "scripting", "clipboardWrite"],
   "action": {
