@@ -1,3 +1,5 @@
+中文 | [English](README.en.md)
+
 # webxtract-chrome
 
 点一下 Chrome 工具栏图标，当前网页的正文就进剪贴板，图片、表格、标题、链接、列表、代码块都保留，按钮、分享、面包屑、目录、相关文章这类杂项会去掉。返回格式可选 Markdown 或 JSON。
