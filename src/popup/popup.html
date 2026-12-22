@@ -12,9 +12,15 @@
     <h1 id="title"></h1>
     <p id="meta"></p>
     <p id="notice"></p>
-    <div role="tablist" aria-label="查看方式">
-      <button id="tab-source" role="tab" aria-controls="source" aria-selected="true">原文</button>
-      <button id="tab-preview" role="tab" aria-controls="preview" aria-selected="false" tabindex="-1">预览</button>
+    <div class="bar">
+      <div role="tablist" aria-label="查看方式">
+        <button id="tab-source" role="tab" aria-controls="source" aria-selected="true">原文</button>
+        <button id="tab-preview" role="tab" aria-controls="preview" aria-selected="false" tabindex="-1">预览</button>
+      </div>
+      <fieldset aria-label="返回格式">
+        <label><input type="radio" name="format" value="markdown" checked>Markdown</label>
+        <label><input type="radio" name="format" value="json">JSON</label>
+      </fieldset>
     </div>
     <div id="source" class="panel" role="tabpanel" aria-labelledby="tab-source" tabindex="0"></div>
     <div id="preview" class="panel" role="tabpanel" aria-labelledby="tab-preview" tabindex="0" hidden></div>

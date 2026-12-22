@@ -38,6 +38,7 @@ const RENDER = {
   ref: node => make('sup', { textContent: node.id }),
   heading: node => make(`h${node.depth}`, {}, all(node.children)),
   paragraph: node => make('p', {}, all(node.children)),
+  figure: node => make('figure', {}, [...all(node.children), make('figcaption', {}, all(node.caption))]),
   quote: node => make('blockquote', {}, all(node.children)),
   list: node => make(node.isOrdered ? 'ol' : 'ul', node.isOrdered ? { start: node.start } : {}, node.items.map(item)),
   table: node => make('div', { className: 'table', tabIndex: 0 }, [make('table', {}, [

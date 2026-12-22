@@ -1,10 +1,16 @@
 /* ============================================================
- * 页面快照 + webxtract 结果 → { title, blocks, markdown, notice }
+ * 页面快照 + webxtract 结果 → 文章
+ *
+ * 语法树 blocks 是唯一的真相，Markdown、JSON、预览都由它生成。
  * ============================================================ */
+import { clean } from './content/clean.js'
+import { tidyControls } from './content/controls.js'
+import { cleanTitle } from './content/facts.js'
 import { locate } from './content/locate.js'
 import { findNotes } from './content/notes.js'
 import { prune } from './content/prune.js'
 import { findRange, squash } from './content/text.js'
+import { toJson } from './markdown/json.js'
 import { parse } from './markdown/parse.js'
 import { print } from './markdown/print.js'
 import { textOf } from './markdown/tree.js'
@@ -17,20 +23,18 @@ const plainBlocks = text => text.split(/\n{2,}/).filter(part => part.trim()).map
   children: part.trim().split('\n').flatMap((line, i) => [...(i ? [{ type: 'break' }] : []), { type: 'text', text: line }]),
 }))
 
-/* ---------- 解析成惰性文档：脚本不执行，图片不加载 ---------- */
-function openPage({ html, images }) {
-  const doc = new DOMParser().parseFromString(html, 'text/html')
-  const elements = [...doc.querySelectorAll('img')].filter(img => !img.closest('noscript'))
-  if (elements.length === images.length) elements.forEach((img, i) => { [img.dataset.width, img.dataset.height] = images[i] })
-  return doc
-}
-
-function convert(page, title, bodyText) {
-  const doc = openPage(page)
-  const located = locate(doc, bodyText)
-  const notes = findNotes(doc, located.container)
-  const { trimmed } = prune(doc, located, notes, title)
-  return { blocks: parse(doc.body, { base: page.base, notes }), trimmed, pieces: located.pieces }
+/* ---------- 页面结构 → 语法树 ---------- */
+function convert(doc, page, facts, bodyText) {
+  doc.querySelectorAll('style,template,script:not([type^="math/tex"])').forEach(element => element.remove())
+  const located = locate(doc, bodyText, facts)
+  const panels = tidyControls(doc)
+  const { container } = located
+  const notes = findNotes(doc, container)
+  const { trimmed } = prune(doc, located, { notes, title: facts.title })
+  const cores = located.pieces.filter(piece => piece.isCore)
+  const nodesOf = pieces => pieces.flatMap(piece => piece.nodes).sort((a, b) => a.order - b.order).map(({ node }) => node).filter(node => node.isConnected)
+  const removed = clean(doc, { cores: nodesOf(cores), chosen: nodesOf(located.pieces), panels: [...panels], notes: [...notes.items.keys()], facts, base: page.base, container })
+  return { blocks: parse(doc.body, { base: page.base, notes }), trimmed, removed, cores }
 }
 
 /* ---------- 模型选中的正文段落，必须都能在结果里找到 ---------- */
@@ -42,46 +46,54 @@ function isPresent({ text, nodes }, output) {
   return size(nodes.filter(({ node }) => output.includes(squash(node.data)))) >= size(nodes) * FOUND_SHARE
 }
 
-function findMissing({ blocks, pieces }, title) {
-  const text = squash(textOf(blocks))
-  const cores = pieces.filter(piece => piece.isCore && squash(piece.text) !== squash(title))
-  const missing = cores.filter(piece => !isPresent(piece, text)).map(piece => piece.text)
+function findMissing({ blocks, cores }) {
+  const output = squash(textOf(blocks))
+  const missing = cores.filter(piece => !isPresent(piece, output)).map(piece => piece.text)
   const size = list => list.join('').length
   return { missing, share: size(missing) / Math.max(1, size(cores.map(piece => piece.text))) }
 }
 
-function structured(page, title, bodyText) {
-  const result = convert(page, title, bodyText)
-  const { missing, share } = findMissing(result, title)
+/* ---------- 三种结果：正常、对不上结构、不是文章 ---------- */
+const withFallback = (text, reason, message) => ({ blocks: plainBlocks(text), fallback: { reason, message }, notice: message, removed: [] })
+
+function structured(doc, page, facts, bodyText) {
+  const result = convert(doc, page, facts, bodyText)
+  const { missing, share } = findMissing(result)
   if (share > MAX_MISSING || !result.blocks.length) {
-    return { blocks: plainBlocks(bodyText), notice: '没能把正文对应到页面结构，下面是纯文本，不含图片和表格。' }
+    return withFallback(bodyText, 'structure-mismatch', '没能把正文对应到页面结构，下面是纯文本，不含图片和表格。')
   }
+  const count = result.trimmed + result.removed.length
   const notices = [
     missing.length && `有 ${missing.length} 段没找到原位置，已附在文末。`,
-    result.trimmed && `已略去正文区外的 ${result.trimmed} 条短文字，多为菜单或推荐。`,
+    count && `已去掉 ${count} 处按钮、菜单或推荐。`,
   ]
-  return { blocks: [...result.blocks, ...plainBlocks(missing.join('\n\n'))], notice: notices.filter(Boolean).join('') }
+  const blocks = [...result.blocks, ...plainBlocks(missing.join('\n\n'))]
+  return { blocks, fallback: null, notice: notices.filter(Boolean).join(''), removed: result.removed }
 }
 
-/* ---------- 复制、下载、「原文」用的都是这一份 ---------- */
 export const describe = ({ authors, publishedAt }) => [authors.join('、'), publishedAt].filter(Boolean).join(' · ')
 
-const paragraph = (...children) => ({ type: 'paragraph', children })
-const header = article => [
-  { type: 'heading', depth: 1, children: [{ type: 'text', text: article.title }] },
-  ...(describe(article) ? [paragraph({ type: 'text', text: describe(article) })] : []),
-  paragraph({ type: 'text', text: '原文：' }, { type: 'link', url: article.url, children: [{ type: 'text', text: article.url }] }),
-]
-
-export function buildArticle(page, { title: found, authors, publishedAt, bodyText }) {
-  const title = (found || page.title || page.url).replace(/\s+/g, ' ').trim()
+export function buildArticle(page, { isArticle, title: found, authors, publishedAt, bodyText }) {
+  // 惰性文档：脚本不执行，图片不加载
+  const doc = new DOMParser().parseFromString(page.html, 'text/html')
+  const title = cleanTitle(doc, (found || page.title || page.url).replace(/\s+/g, ' ').trim())
+  const facts = { title, authors, publishedAt }
   const body = bodyText
-    ? structured(page, title, bodyText)
-    : { blocks: plainBlocks(page.text), notice: '这个页面不像文章，下面是整页文字，可能混有菜单和按钮。' }
+    ? structured(doc, page, facts, bodyText)
+    : withFallback(page.text, 'not-article', '这个页面不像文章，下面是整页文字，可能混有菜单和按钮。')
   if (!body.blocks.length) throw new Error('这个页面没有可提取的文字')
-  const article = { url: page.url, title, authors, publishedAt, ...body }
-  return { ...article, markdown: `${print([...header(article), ...body.blocks])}\n` }
+
+  const article = { url: page.url, isArticle, ...facts, ...body }
+  const heading = { type: 'heading', depth: 1, children: [{ type: 'text', text: title }] }
+  return {
+    ...article,
+    outputs: {
+      markdown: `${print([heading, ...body.blocks])}\n`,
+      json: `${JSON.stringify(toJson(article), null, 2)}\n`,
+    },
+  }
 }
 
-export const toFilename = title =>
-  `${title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').trim().slice(0, 80).trim() || '正文'}.md`
+const EXTENSIONS = { markdown: 'md', json: 'json' }
+export const toFilename = (title, format) =>
+  `${title.replace(/[\\/:*?"<>|\p{Cc}]+/gu, ' ').trim().slice(0, 80).trim() || '正文'}.${EXTENSIONS[format]}`

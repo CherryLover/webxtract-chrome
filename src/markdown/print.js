@@ -88,6 +88,7 @@ function printList({ items, isOrdered, start }) {
 const BLOCKS = {
   heading: node => `${'#'.repeat(node.depth)} ${inline(node.children)}`,
   paragraph: node => lines(node.children),
+  figure: node => [node.children, node.caption].map(lines).join('\n\n'),
   quote: node => printBlocks(node.children).split('\n').map(line => line ? `> ${line}` : '>').join('\n'),
   list: printList,
   table: node => [row(node.header), `|${' --- |'.repeat(node.header.length)}`, ...node.rows.map(row)].join('\n'),
@@ -104,4 +105,5 @@ function printBlocks(blocks, gap = '\n\n') {
   return blocks.map((block, i) => (i ? separator(blocks, i, gap) : '') + BLOCKS[block.type](block)).join('')
 }
 
+export const printInline = nodes => inline(nodes).replace(/^ +| +$/g, '')
 export const print = blocks => printBlocks(blocks)

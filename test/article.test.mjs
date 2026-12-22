@@ -1,36 +1,11 @@
 /* ============================================================
- * 本地样本：HTML → webxtract → Markdown → 标准解析器还原
+ * 本地样本：HTML → webxtract → 语法树 → Markdown（经标准解析器还原）与 JSON
  * ============================================================ */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { JSDOM } from 'jsdom'
-import { marked } from 'marked'
-import { extract } from 'webxtract'
 import { buildArticle, toFilename } from '../src/article.js'
 import { renderPreview } from '../src/popup/preview.js'
-
-const { window } = new JSDOM('')
-globalThis.DOMParser = window.DOMParser
-globalThis.document = window.document
-
-const url = 'https://example.org/blog/post'
-const prose = '我们的爬虫以前每次只写一行，现在一次请求发送五百行，数据库的压力小了很多，整体速度也快了不少。'
-const filler = Array.from({ length: 8 }, (_, i) => `<p>第 ${i} 段。${prose}</p>`).join('')
-const wrap = (inner, outside = '') => `<html><head><title>为什么要批量写入</title></head><body>
-  <nav><a href="/">首页</a><a href="/all">全部文章</a></nav>${outside}
-  <article><h1>为什么要批量写入</h1>${filler}${inner}${filler.replaceAll('第', '后')}</article>
-  <footer><a href="/about">关于</a></footer></body></html>`
-
-async function run(inner, { outside, images } = {}) {
-  const html = wrap(inner, outside)
-  const count = new window.DOMParser().parseFromString(html, 'text/html').querySelectorAll('img').length
-  const page = { url, base: url, title: '', html, text: '', images: images ?? Array(count).fill(['', '']) }
-  const result = await extract(html, { url })
-  assert.ok(result.bodyText, '样本应被判定为文章')
-  const article = buildArticle(page, result)
-  const dom = new JSDOM(marked.parse(article.markdown)).window.document
-  return { ...article, dom, all: (selector, read = el => el.textContent) => [...dom.querySelectorAll(selector)].map(read) }
-}
+import { prose, run, url } from './sample.mjs'
 
 test('标题层级、链接、列表、引用、粗斜体', async () => {
   const { all, markdown } = await run(`<h2><a href="#bg">背景</a><a href="#bg">#</a></h2>
@@ -140,13 +115,13 @@ test('剪枝：去掉推荐链接，留下没被模型选中的正文', async ()
 })
 
 test('对不上页面结构时退回纯文本并说明', () => {
-  const page = { url, base: url, title: '标题', html: '<body><p>别的内容</p></body>', text: '', images: [] }
+  const page = { url, base: url, title: '标题', html: '<body><p>别的内容</p></body>', text: '' }
   const result = buildArticle(page, { title: '标题', authors: [], publishedAt: null, bodyText: `${prose}\n\n${prose}` })
   assert.match(result.notice, /纯文本/)
-  assert.equal(result.markdown.split(prose).length - 1, 2)
+  assert.equal(result.outputs.markdown.split(prose).length - 1, 2)
 })
 
 test('文件名去掉系统不允许的字符', () => {
-  assert.equal(toFilename('a/b: c?'), 'a b  c.md')
-  assert.equal(toFilename('???'), '正文.md')
+  assert.equal(toFilename('a/b: c?', 'markdown'), 'a b  c.md')
+  assert.equal(toFilename('???', 'json'), '正文.json')
 })

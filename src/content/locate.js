@@ -4,6 +4,7 @@
  * 模型只给文字，不给节点。这里把整页文字连成一条长串，
  * 按顺序找回每一段，再求出装着正文的最小容器。
  * ============================================================ */
+import { isMeta, isSameTitle } from './facts.js'
 import { findRange, isProse, squash, weigh } from './text.js'
 
 const IGNORED = 'script,style,noscript,template,textarea'
@@ -69,8 +70,10 @@ function findContainer(body, pieces) {
   return container
 }
 
-export function locate(doc, bodyText) {
+// 标题、日期行另有去处，不算正文段落
+export function locate(doc, bodyText, facts) {
   const index = indexText(doc.body)
-  const pieces = matchPieces(bodyText, index)
+  const isKnown = text => isSameTitle(text, facts.title) || isMeta(text, facts)
+  const pieces = matchPieces(bodyText, index).map(piece => ({ ...piece, isCore: piece.isCore && !isKnown(piece.text) }))
   return { pieces, container: findContainer(doc.body, pieces), nodes: index.nodes }
 }

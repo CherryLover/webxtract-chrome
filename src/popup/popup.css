@@ -37,9 +37,18 @@ p:empty { display: none; }
 #title { margin-top: 6px; font-size: 16px; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* ---------- 标签 ---------- */
-[role=tablist] { display: flex; gap: 16px; margin-top: 6px; border-bottom: 1px solid var(--line); }
+.bar { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; border-bottom: 1px solid var(--line); }
+[role=tablist] { display: flex; gap: 16px; }
 [role=tab] { margin-bottom: -1px; padding: 5px 2px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); }
 [role=tab][aria-selected=true] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
+
+/* ---------- 返回格式 ---------- */
+fieldset { display: flex; margin: 0; padding: 2px; border: 0; border-radius: 6px; background: var(--soft); }
+fieldset label { padding: 1px 10px; border-radius: 4px; font-size: 12px; color: var(--muted); cursor: pointer; }
+fieldset label:has(:checked) { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+fieldset label:has(:focus-visible) { outline: 2px solid var(--accent); }
+fieldset input { position: absolute; opacity: 0; pointer-events: none; }
+
 .panel { height: 250px; padding: 10px 0; overflow-y: auto; overflow-wrap: anywhere; }
 #source { font: 12px/1.65 ui-monospace, Menlo, "PingFang SC", monospace; white-space: pre-wrap; }
 
@@ -55,6 +64,8 @@ p:empty { display: none; }
 #preview img { max-width: 100%; height: auto; vertical-align: middle; }
 #preview a { color: var(--accent); }
 #preview blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+#preview figure { margin: 0 0 10px; }
+#preview figcaption { font-size: 12px; color: var(--muted); }
 #preview hr { border: 0; border-top: 1px solid var(--line); }
 #preview code { padding: 1px 4px; border-radius: 4px; background: var(--soft); font: 12px/1.6 ui-monospace, Menlo, monospace; }
 #preview pre { padding: 8px 10px; border-radius: 6px; background: var(--soft); font: 12px/1.6 ui-monospace, Menlo, monospace; overflow-x: auto; }

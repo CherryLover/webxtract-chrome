@@ -5,7 +5,7 @@ const LANGUAGE = /(?:^|\s)(?:language|lang|highlight-source|brush:)[-\s]*([\w+#.
 const GUTTER = /(^|[\s_-])(line-?num(ber)?s?|lineno?s?|gutter|lnt?|copy(-?(btn|button))?)([\s_-]|$)/i
 const NOT_LANGUAGE = /^(none|plain|plaintext|text|nohighlight)$/i
 
-function languageOf(pre) {
+export function languageOf(pre) {
   const holders = [pre.querySelector('code'), pre, pre.parentElement, pre.parentElement?.parentElement].filter(Boolean)
   const names = holders.flatMap(el => [el.dataset.lang, el.dataset.language, el.getAttribute('class')?.match(LANGUAGE)?.[1]])
   const name = names.find(value => value && /^[\w+#.-]+$/.test(value) && !NOT_LANGUAGE.test(value))

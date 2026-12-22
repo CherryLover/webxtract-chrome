@@ -25,7 +25,7 @@ const srcsetsOf = img => [img, ...(img.closest('picture')?.querySelectorAll('sou
   .flatMap(el => [el.getAttribute('srcset'), el.getAttribute('data-srcset')])
 
 const isPixel = img => {
-  const { width: measured, height } = img.dataset
+  const [measured, height] = (img.dataset.wxSize ?? '').split('x')
   const declared = ['width', 'height'].map(name => img.getAttribute(name) ?? img.getAttribute('style')?.match(new RegExp(`(?:^|;)\\s*${name}:\\s*(\\d+)px`))?.[1])
   const isTiny = value => value != null && value !== '' && Number.parseFloat(value) <= 2
   return isTiny(measured) && isTiny(height) || declared.every(isTiny)

@@ -9,6 +9,7 @@ export function textOf(nodes) {
     if (node.type === 'break') return '\n'
     if (node.type === 'table') return [node.header, ...node.rows].map(row => row.map(textOf).join(' ')).join('\n')
     if (node.type === 'list') return node.items.map(item => textOf(item.children)).join('\n')
+    if (node.type === 'figure') return `${textOf(node.children)}\n${textOf(node.caption)}`
     return node.text ?? node.value ?? node.label ?? textOf(node.children ?? [])
   }).join('')
 }

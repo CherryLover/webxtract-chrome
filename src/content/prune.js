@@ -1,19 +1,13 @@
 /* ============================================================
- * 剪枝：把页面修剪到只剩正文
+ * 裁剪：去掉正文容器以外的部分
  *
- *   容器内  模型选中的全留；没选中的，图片、表格、代码、标题、
- *           脚注和成段文字也留，菜单、按钮、推荐链接去掉
- *   容器外  只留首段到末段之间模型选中的文字，和标题下的头图
+ * 容器外只留首段到末段之间模型选中的文字、脚注，和文章封面图。
+ * 容器里原样保留，交给 clean.js 清理。
  * ============================================================ */
-import { isDataTable } from '../markdown/table.js'
-import { isProse, linkTextOf, squash, weigh } from './text.js'
+import { isSameTitle } from './facts.js'
 
-const CONTROLS = 'nav,button,input,select,textarea,script,style,template,dialog,[role=navigation],[role=button],[role=dialog]'
-const MEDIA = 'img,picture,figure,video,iframe,math,script[type^="math/tex"],svg,pre,code'
-const BLOCKS = 'p,div,ul,ol,dl,table,section,article,h1,h2,h3,h4,h5,h6,blockquote,figure,pre,form,aside,header,footer'
-const HEADINGS = 'h1,h2,h3,h4,h5,h6'
-const LEAVES = `p,${HEADINGS},pre,ul,ol,dl,blockquote,figure`
-const HERO_WIDTH = 300
+const LEAVES = 'p,h1,h2,h3,h4,h5,h6,pre,blockquote,figure,table'
+const COVER_WIDTH = 300
 
 /* ---------- 模型选中的段落，去掉正文区首尾之外的 ---------- */
 function choosePieces({ pieces, container, nodes }) {
@@ -27,103 +21,45 @@ function choosePieces({ pieces, container, nodes }) {
   return { kept, trimmed: located.length - kept.length }
 }
 
-function ancestorsOf(pieces) {
-  const elements = new Set()
-  for (const { node } of pieces.flatMap(piece => piece.nodes)) {
-    for (let el = node.parentElement; el && !elements.has(el); el = el.parentElement) elements.add(el)
+/* ---------- 封面图：夹在标题和正文之间，或替代文字就是标题，或就是网页声明的分享图 ---------- */
+const stem = url => (url ?? '').split(/[?#]/)[0].split('/').pop().replace(/\.\w+$/, '')
+
+function createCoverTest(doc, container, title) {
+  const shared = stem(doc.querySelector('meta[property="og:image"]')?.content)
+  const heading = [...doc.querySelectorAll('h1')].find(h1 => isSameTitle(h1.textContent, title))
+  const isBefore = (a, b) => Boolean(a.compareDocumentPosition(b) & 4)
+  return img => {
+    const isLarge = Number.parseInt(img.dataset.wxShown, 10) >= COVER_WIDTH
+    if (!isLarge || !isBefore(img, container)) return false
+    return heading && isBefore(heading, img) || isSameTitle(img.alt, title) || stem(img.src).length > 8 && stem(img.src) === shared
   }
-  return elements
 }
 
-/* ---------- 模型没选中的内容，是否仍属于正文 ---------- */
-function isWorthKeeping(element) {
-  if (element.matches(MEDIA) || element.matches(HEADINGS) || element.matches('hr')) return true
-  if (element.matches('table')) return isDataTable(element)
-  const linkText = linkTextOf(element)
-  const mostlyLinks = squash(linkText) && weigh(linkText) * 2 >= weigh(element.textContent)
-  if (mostlyLinks) return false
-  return isProse(element.textContent, linkText) || Boolean(element.querySelector(MEDIA))
-}
-
-const isHero = (element, container) =>
-  Number(element.dataset?.width) >= HERO_WIDTH &&
-  Boolean(element.compareDocumentPosition(container) & 4 /* 在容器之前 */) &&
-  Boolean(element.ownerDocument.querySelector('h1')?.compareDocumentPosition(element) & 4 /* 在标题之后 */)
-
-function createJudge({ container, chosen, notes }) {
-  const noteItems = [...notes.items.keys()]
-  const holdsNote = element => noteItems.some(item => element.contains(item) || item.contains(element))
-  const isInside = element => container.contains(element)
-
-  function judgeChosen(element) {
-    const isWhole = element.matches(LEAVES) || element.matches('table') && isDataTable(element)
-    const isOuterList = element.matches('ul,ol,dl') && !isInside(element)
-    return isWhole && !isOuterList && !element.contains(container) ? 'keep' : 'descend'
-  }
-
-  function judgeOther(element) {
-    if (element.contains(container) || holdsNote(element)) return element.matches('li') ? 'keep' : 'descend'
-    // 「点击放大」的图片常包在按钮里
-    if (element.matches(CONTROLS) && !element.matches('script[type^="math/tex"]')) {
-      return isInside(element) && element.matches('button,[role=button]') && element.querySelector('img') ? 'keep' : 'drop'
-    }
-    if (!isInside(element)) return isHero(element, container) ? 'keep' : element.querySelector('img') ? 'descend' : 'drop'
-    if (element.matches('ul,ol,dl,noscript') || !element.querySelector(BLOCKS) || element.matches(LEAVES)) {
-      return element.matches('noscript') || isWorthKeeping(element) ? 'keep' : 'drop'
-    }
-    return element.matches('table') && isDataTable(element) ? 'keep' : 'descend'
-  }
-
-  return element => chosen.has(element) ? judgeChosen(element) : judgeOther(element)
-}
-
-/* ---------- 执行 ---------- */
-function trimTree(root, judge, isKeptText) {
+function trimOutside(root, { container, isWanted, isKeptText }) {
   for (const child of [...root.childNodes]) {
-    if (child.nodeType === 1) {
-      const verdict = judge(child)
-      if (verdict === 'drop') child.remove()
-      if (verdict === 'descend') trimTree(child, judge, isKeptText)
-    } else if (!isKeptText(child)) child.remove()
+    if (child === container) continue
+    if (child.nodeType !== 1) { if (!isKeptText.has(child)) child.remove(); continue }
+    if (!isWanted.has(child)) child.remove()
+    else if (!child.matches(LEAVES) || child.contains(container)) trimOutside(child, { container, isWanted, isKeptText })
   }
 }
 
-// 「相关文章」之类的标题，下面的内容被剪掉后就不该留着
-function dropEmptyHeadings(doc, chosen) {
-  const level = heading => Number(heading.tagName[1])
-  const headings = [...doc.querySelectorAll(HEADINGS)]
-  headings.forEach((heading, i) => { heading.dataset.order = i })
-  for (const heading of headings.reverse()) {
-    const next = [...doc.querySelectorAll(HEADINGS)].find(other => Number(other.dataset.order) > Number(heading.dataset.order))
-    const range = doc.createRange()
-    range.setStartAfter(heading)
-    next ? range.setEndBefore(next) : range.setEndAfter(doc.body.lastChild)
-    const between = range.cloneContents()
-    const isEmpty = !squash(between.textContent) && !between.querySelector(MEDIA)
-    if (isEmpty && !chosen.has(heading) && !(next && level(next) > level(heading))) heading.remove()
-  }
-}
-
-// 标题另外显示，正文开头不再重复；页面上的标题常带后缀，八成相同就算
-const TITLE_SHARE = 0.8
-function dropTitle(doc, title) {
-  const key = squash(title)
-  const isTitle = heading => {
-    const text = squash(heading.textContent)
-    const same = [...key].findIndex((char, i) => char !== text[i])
-    return text && (same < 0 ? key.length : same) >= Math.max(key.length, text.length) * TITLE_SHARE
-  }
-  const heading = [...doc.querySelectorAll('h1,h2')].find(isTitle)
-  heading?.remove()
-}
-
-export function prune(doc, located, notes, title) {
+export function prune(doc, located, { notes, title }) {
   const { container } = located
   const { kept, trimmed } = choosePieces(located)
-  const keptText = new Set(kept.flatMap(piece => piece.nodes.map(({ node }) => node)))
-  const chosen = ancestorsOf(kept)
-  trimTree(doc.body, createJudge({ container, chosen, notes }), node => keptText.has(node) || container.contains(node))
-  dropTitle(doc, title)
-  dropEmptyHeadings(doc, chosen)
-  return { trimmed, cores: kept.filter(piece => piece.isCore) }
+  const isKeptText = new Set(kept.flatMap(piece => piece.nodes.map(({ node }) => node)))
+  const isCover = createCoverTest(doc, container, title)
+  const covers = [...doc.querySelectorAll('img')].filter(img => !container.contains(img) && isCover(img)).slice(0, 1)
+
+  const isWanted = new Set()
+  const want = node => { for (let el = node; el && !isWanted.has(el); el = el.parentElement) isWanted.add(el) }
+  for (const node of [container, ...covers, ...notes.items.keys()]) want(node)
+  for (const item of notes.items.keys()) item.querySelectorAll('*').forEach(el => isWanted.add(el))
+  for (const node of isKeptText) want(node.parentElement)
+  for (const item of notes.items.keys()) {
+    const walker = doc.createTreeWalker(item, 4)
+    while (walker.nextNode()) isKeptText.add(walker.currentNode)
+  }
+  if (container !== doc.body) trimOutside(doc.body, { container, isWanted, isKeptText })
+  return { trimmed }
 }

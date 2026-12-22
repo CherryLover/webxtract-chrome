@@ -1,5 +1,5 @@
 /* ============================================================
- * 文字度量：正文定位、剪枝、校验共用同一把尺子
+ * 文字度量：定位、裁剪、清理、校验共用同一把尺子
  * ============================================================ */
 export const squash = text => text.replace(/[\s\u200b\u00ad\ufeff]+/g, '')
 
@@ -8,10 +8,12 @@ const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hang
 export const weigh = text => squash(text).length + (text.match(CJK)?.length ?? 0)
 
 const PROSE_WEIGHT = 40
-export const isProse = (text, linkText) => weigh(text) >= PROSE_WEIGHT && weigh(linkText) * 2 < weigh(text)
+export const isProse = (text, linkText = '') => weigh(text) >= PROSE_WEIGHT && weigh(linkText) * 2 < weigh(text)
 
 export const linkTextOf = element =>
   element.closest('a[href]') ? element.textContent : [...element.querySelectorAll('a[href]')].map(a => a.textContent).join('')
+
+export const linkShareOf = element => weigh(linkTextOf(element)) / Math.max(1, weigh(element.textContent))
 
 /* ---------- 在长文里找一段：先求完全一致，再用首尾定位 ---------- */
 const ANCHOR = 16
