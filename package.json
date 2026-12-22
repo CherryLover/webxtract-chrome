@@ -1,0 +1,16 @@
+{
+  "name": "webxtract-chrome",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "点一下图标，拿到当前网页的正文。基于 webxtract，全部在本地完成。",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "webxtract": "0.0.3"
+  }
+}

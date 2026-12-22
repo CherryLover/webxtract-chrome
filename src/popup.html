@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>正文提取</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <p id="status" role="status" data-tone="busy">正在提取…</p>
+  <p id="detail"></p>
+  <main id="article" hidden>
+    <p id="notice">这个页面不像文章，下面是整页文字，可能混有菜单和按钮。</p>
+    <h1 id="title"></h1>
+    <p id="meta"></p>
+    <div id="body" tabindex="0"></div>
+    <footer>
+      <button id="copy" class="primary">复制正文</button>
+      <button id="download">下载 .md</button>
+    </footer>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

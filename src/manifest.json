@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "webxtract 正文提取",
+  "version": "0.1.0",
+  "description": "点一下图标，当前网页的正文就进剪贴板。全部在本地完成，不联网。",
+  "minimum_chrome_version": "120",
+  "permissions": ["activeTab", "scripting", "clipboardWrite"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "提取正文并复制"
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}
