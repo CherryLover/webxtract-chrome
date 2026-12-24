@@ -4,7 +4,7 @@
 
 Click the Chrome toolbar icon and the main content of the current page goes to your clipboard. Images, tables, headings, links, lists and code blocks are kept; clutter such as buttons, share links, breadcrumbs, tables of contents and related articles is removed. You can choose Markdown or JSON output.
 
-Content detection is done by [webxtract](https://github.com/taehnkim/webxtract) (by [Tae Kim](https://taekim.dev), MIT licensed), a very small machine learning model that runs entirely in the browser. Page content is never sent to a server.
+Content detection and Markdown conversion are done by [webxtract](https://github.com/taehnkim/webxtract) (by [Tae Kim](https://taekim.dev), MIT licensed), a very small machine learning model that runs entirely in the browser. Page content is never sent to a server.
 
 The extension's interface is in Chinese. This document gives each label with its English meaning.
 
@@ -35,7 +35,7 @@ To update, run `git pull && npm ci && npm run build`, then click the extension's
 
 Markdown output contains only a top-level title and the body. Authors and date are shown at the top of the popup and are available as JSON fields.
 
-If a page doesn't look like an article (a home page or a list page, for example), the extension copies all visible text on the page instead and says so in the popup.
+If a page doesn't look like an article and has no body paragraphs (a home page or a list page, for example), the extension converts the whole page instead and says so in the popup.
 
 ### When it uses the network
 
@@ -43,8 +43,8 @@ Extracting and copying make no network requests. Only when you switch to 「预�
 
 ### Conversion rules
 
-- Images: the real URL of a lazy-loaded image is preferred, and relative URLs are made absolute. Large images embedded directly in the page (`data:`) have no URL to write, so a 「〔内嵌图片…未收录〕」 (embedded image not included) note is left in their place.
-- Tables: vertically merged cells repeat their content on every row, while horizontally merged cells are written once. Tables without a header get an empty header row. Tables used only for layout are treated as ordinary paragraphs.
+- Images: the real URL of a lazy-loaded image is preferred, and relative URLs are made absolute. Images embedded directly in the page (`data:`) have no URL to write and are left out.
+- Tables: vertically merged cells repeat their content on every row, while horizontally merged cells are written once.
 - Footnotes become `[^1]`. Formulas become `$…$` or `$$…$$` when the page contains their TeX source.
 
 ## JSON structure
@@ -76,7 +76,7 @@ Top-level fields are always present. Anything that can't be detected is `null` o
 | --- | --- |
 | `schemaVersion` | Structure version, incremented on incompatible field changes |
 | `isArticle` | Whether webxtract considers the page an article |
-| `fallback` | Normally `null`. When falling back to plain text, it is `{ reason, message }`, where `reason` is `not-article` (doesn't look like an article; the content is all text on the page) or `structure-mismatch` (the body couldn't be matched to the page structure) |
+| `fallback` | Normally `null`. When a fallback is used, it is `{ reason, message }`, where `reason` is `not-article` (doesn't look like an article; the content may include menus and buttons) or `structure-mismatch` (the body couldn't be matched to the page structure; the content is plain text) |
 | `content` | Content blocks in reading order, excluding the article title |
 | `images` | All images in the content, including small ones inside paragraphs and tables |
 
@@ -102,7 +102,10 @@ Content blocks:
 - webxtract is still an alpha release, trained mainly on English engineering articles. When the cleanup step is unsure, it keeps the content, so an ad or author bio occasionally gets through. For example, if the model takes an ad for body text, the extension won't remove it.
 - Chrome doesn't allow any extension to read `chrome://` pages, the Chrome Web Store and similar pages.
 - Content inside iframes and Shadow DOM is not read, nor is anything that hasn't been loaded by scrolling yet.
-- Graphics drawn with SVG or Canvas are not exported.
+- Graphics drawn with SVG or Canvas may not be exported.
+- Ordinary paragraphs starting with `# `, `- ` or `1. ` are not escaped and turn into headings or lists. A literal `&amp;` in the text becomes `&`.
+- Links inside Chinese text get an extra space on each side.
+- Authors and dates are detected by webxtract and can be missing or wrong.
 
 ## Permissions
 
@@ -116,7 +119,7 @@ The format choice is kept in the localStorage of the extension's own page, so no
 
 ## Development
 
-`npm test` checks two things: that the bundled model matches the original Node version field by field, and that local samples convert to correct Markdown and JSON, with clutter removed, similar-looking body text kept, and malicious pages kept out of the preview. `jsdom` and `marked` are used only for testing and are not included in the build.
+`npm test` checks two things: that webxtract, which is patched at build time, selects the same body text as the original, and that local samples convert to correct Markdown and JSON, with clutter removed, similar-looking body text kept, and malicious pages kept out of the preview. `jsdom` and `marked` are used only for testing and are not included in the build.
 
 ## License
 

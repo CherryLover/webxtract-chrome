@@ -4,7 +4,7 @@
 import { cpSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
-import { webxtractBrowser } from './webxtract-browser.mjs'
+import { webxtractRegion } from './webxtract-region.mjs'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 rmSync('dist', { recursive: true, force: true })
@@ -16,8 +16,7 @@ await build({
   minify: true,
   format: 'esm',
   target: 'chrome120',
-  // 权重已内嵌，import.meta.url 只会传给替身函数，不会真的去读文件
-  plugins: [webxtractBrowser],
+  plugins: [webxtractRegion],
 })
 
 for (const [from, to] of [['manifest.json'], ['popup/popup.html', 'popup.html'], ['popup/popup.css', 'popup.css'], ['icons']]) {

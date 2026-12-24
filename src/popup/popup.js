@@ -78,7 +78,7 @@ function show(article) {
   $('meta').textContent = describe(article)
   $('notice').textContent = article.notice
   // 预览里的图片会联网，所以切过去才建，且只建一次
-  $('tab-preview').addEventListener('click', () => $('preview').append(...renderPreview(article.blocks)), { once: true })
+  $('tab-preview').addEventListener('click', () => $('preview').append(...renderPreview(article.body)), { once: true })
   for (const tab of tabs) {
     tab.addEventListener('click', () => select(tab))
     tab.addEventListener('keydown', moveTab)

@@ -3,7 +3,7 @@
  * ============================================================ */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildArticle } from '../src/article.js'
+import { buildArticle } from './bundle.mjs'
 import { prose, run, title, url } from './sample.mjs'
 
 const KEYS = ['schemaVersion', 'url', 'title', 'authors', 'publishedAt', 'isArticle', 'fallback', 'content', 'images']
@@ -23,8 +23,8 @@ test('每种块的字段', async () => {
   const pick = type => json.content.find(block => block.type === type)
   assert.deepEqual(pick('heading'), { type: 'heading', level: 2, text: '方案', markdown: '方案' })
   const paragraph = json.content.find(block => block.text?.startsWith('先看'))
-  assert.equal(paragraph.text, `先看重点和文档，${prose}`)
-  assert.ok(paragraph.markdown.startsWith('先看**重点**和[文档](https://example.org/doc)'))
+  assert.equal(paragraph.text, `先看重点和 文档 ，${prose}`)
+  assert.ok(paragraph.markdown.startsWith('先看**重点**和 [文档](https://example.org/doc)'))
   const [item] = pick('list').items
   assert.deepEqual([pick('list').ordered, pick('list').start, item.text], [true, 2, '外层说明文字'])
   assert.equal(item.content[0].items[0].text, '内层说明文字')
@@ -36,12 +36,12 @@ test('每种块的字段', async () => {
   assert.deepEqual(json.images.map(image => image.url), all('img', img => img.src))
 })
 
-test('退回纯文本、非文章页也是合法 JSON', () => {
-  const page = { url, base: url, title: '标题', html: '<body><p>别的内容</p></body>', text: '首页\n登录' }
-  const jsonOf = result => JSON.parse(buildArticle(page, { title: '标题', authors: [], publishedAt: null, ...result }).outputs.json)
-  const mismatch = jsonOf({ isArticle: true, bodyText: `${prose}\n\n${prose}` })
-  const plain = jsonOf({ isArticle: false, bodyText: null })
-  assert.deepEqual([mismatch.fallback.reason, mismatch.content.length], ['structure-mismatch', 2])
-  assert.deepEqual([plain.fallback.reason, plain.isArticle, plain.content[0].text], ['not-article', false, '首页\n登录'])
-  for (const json of [mismatch, plain]) assert.deepEqual(Object.keys(json), KEYS)
+test('不像文章的页面：有内容、有说明、也是合法 JSON', async () => {
+  const html = '<title>工具</title><body><ul><li><a href="/a">首页</a></li><li><a href="/b">登录</a></li></ul><p>暂无内容</p></body>'
+  const { notice, outputs } = await buildArticle({ url, base: url, title: '工具', html })
+  const json = JSON.parse(outputs.json)
+  assert.match(notice, /不像文章/)
+  assert.deepEqual([json.fallback.reason, json.isArticle], ['not-article', false])
+  assert.ok(outputs.markdown.includes('暂无内容') && JSON.stringify(json.content).includes('暂无内容'))
+  assert.deepEqual(Object.keys(json), KEYS)
 })

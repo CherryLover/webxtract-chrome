@@ -39,7 +39,7 @@ test('去掉标题旁的「编辑」和锚点文字', async () => {
 /* ---------- 不能误删的 ---------- */
 test('折叠面板：标题是按钮，内容可能很短、可能藏着', async () => {
   const { markdown } = await run(`<h2>常见问题</h2>
-    <h3><button aria-expanded="false" aria-controls="p1">支持离线使用吗？</button></h3><div id="p1" role="region" data-wx-hidden="">支持。</div>
+    <h3><button aria-expanded="false" aria-controls="p1">支持离线使用吗？</button></h3><div id="p1" role="region" data-wx-hidden>支持。</div>
     <h3><button aria-expanded="true" aria-controls="p2">会不会上传网页？</button></h3><div id="p2" role="region"><p>不会，${prose}</p></div>
     <details><summary>怎么卸载？</summary><p>右键图标移除。</p></details>`)
   for (const text of ['支持离线使用吗？', '支持。', '会不会上传网页？', '不会，', '怎么卸载？', '右键图标移除。']) assert.ok(markdown.includes(text), text)

@@ -4,12 +4,7 @@
 import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { marked } from 'marked'
-import { extract } from 'webxtract'
-import { buildArticle } from '../src/article.js'
-
-const { window } = new JSDOM('')
-globalThis.DOMParser = window.DOMParser
-globalThis.document = window.document
+import { buildArticle } from './bundle.mjs'
 
 export const url = 'https://example.org/blog/post'
 export const title = '为什么要批量写入'
@@ -24,10 +19,8 @@ const wrap = (inner, { lead = '', tail = '', head = '' }) => `<html><head><title
 
 export async function run(inner, around = {}) {
   const html = wrap(inner, around)
-  const result = await extract(html, { url })
-  assert.ok(result.bodyText, '样本应被判定为文章')
-  const article = buildArticle({ url, base: url, title: '', html, text: '' }, result)
-  assert.equal(article.fallback, null, '样本不该退回纯文本')
+  const article = await buildArticle({ url, base: url, title: '', html })
+  assert.equal(article.fallback, null, '样本应按正文提取，不走兜底')
   const { markdown } = article.outputs
   const dom = new JSDOM(marked.parse(markdown)).window.document
   const all = (selector, read = el => el.textContent) => [...dom.querySelectorAll(selector)].map(read)

@@ -2,17 +2,13 @@
  * 杂项的判据。只看通用信号：标签语义、可见性、链接占比、
  * 位置、短文本。每条返回理由；拿不准一律返回 null，即保留。
  * ============================================================ */
-import { languageOf } from '../markdown/code.js'
-import { isDataTable } from '../markdown/table.js'
-import { headingText, isMeta, isSameTitle } from './facts.js'
-import { linkShareOf, squash, weigh } from './text.js'
+import { headingText, isSameTitle } from './facts.js'
+import { linkShareOf, pointsHere, squash, weigh } from './text.js'
 
 export const HEADINGS = 'h1,h2,h3,h4,h5,h6'
 export const MEDIA = 'img,picture,video,iframe,math,pre,code'
-const NAVIGATION = 'nav,footer:not(blockquote footer),[role=navigation],[role=menu],[role=menubar],[role=toolbar],[role=search],[role=contentinfo],[aria-label*=breadcrumb i],[class*=breadcrumb i],[itemtype*=BreadcrumbList]'
 
 const MOSTLY = 0.75 // 链接占到这个比例，才算「一堆链接」
-const MAX_RATIO = 1.5 // 链接堆比成段正文还多一半，说明它就是正文
 const MANY = 3
 
 /* ---------- 界面用语：整块文字去掉这些词后什么也不剩，才算 ---------- */
@@ -29,49 +25,33 @@ function isCodeLabel(element) {
     .map(el => el?.matches('pre') ? el : el?.querySelector(':scope > pre, :scope > * > pre')).find(Boolean)
   if (!code) return false
   const text = squash(element.textContent).toLowerCase()
-  return text === languageOf(code) || isInterface(element.textContent)
+  return code.parentElement.outerHTML.slice(0, 600).toLowerCase().includes(`language-${text}"`) || isInterface(element.textContent)
 }
 
-export function createJudge({ facts, base, proseWeight, placeOf, isUnderOwnHeading }) {
-  const page = base.split('#')[0]
-  const pointsHere = link => new URL(link.getAttribute('href'), base).href.split('#')[0] === page && link.getAttribute('href').includes('#')
-  const isLocal = link => { try { return new URL(link.getAttribute('href'), base).host === new URL(base).host } catch { return false } }
-  const attempt = test => link => { try { return test(link) } catch { return false } }
+export function createJudge({ title, base, placeOf }) {
+  const isRepeated = element => isSameTitle(headingText(element), title)
 
   function judgeLinks(element, place) {
     const links = linksOf(element)
     if (links.length < MANY || linkShareOf(element) < MOSTLY) return null
-    if (links.every(attempt(pointsHere))) return '目录'
-    if (weigh(element.textContent) > proseWeight * MAX_RATIO) return null
-    if (place === 'lead') return '开头的链接列表'
-    const isOurs = links.filter(isLocal).length >= links.length * MOSTLY
-    return place === 'tail' && isOurs && !isUnderOwnHeading(element) ? '末尾的站内推荐' : null
+    if (links.every(link => pointsHere(link, base))) return '目录'
+    return place === 'lead' ? '开头的链接列表' : null
   }
 
-  function judgeLead(element) {
-    const text = element.textContent
-    if (element.querySelector(MEDIA)) return null
-    if (isSameTitle(headingText(element), facts.title)) return '重复标题'
-    if (isMeta(text, facts)) return '日期作者行'
-    const rest = linksOf(element).reduce((left, link) => left.replace(link.textContent, ''), text)
-    return linksOf(element).length && /[>›»/]/.test(rest) && !/[\p{L}\p{N}]/u.test(rest) ? '面包屑' : null
-  }
-
-  function judgeTable(table, place) {
-    const isMostlyLinks = linksOf(table).length >= 8 && linkShareOf(table) >= MOSTLY
-    const isNarrow = [...table.rows].every(row => row.cells.length < 2)
-    return isMostlyLinks && (isNarrow || place === 'tail' || table.querySelector('[data-wx-hidden]')) ? '导航表格' : null
+  // 「首页 > 技术 > 数据库」：去掉链接后只剩分隔符
+  function isBreadcrumb(element) {
+    const rest = linksOf(element).reduce((left, link) => left.replace(link.textContent, ''), element.textContent)
+    return linksOf(element).length > 0 && /[>›»/]/.test(rest) && !/[\p{L}\p{N}]/u.test(rest)
   }
 
   return element => {
     const place = placeOf(element)
-    if (element.matches(NAVIGATION)) return '导航或页脚'
-    if (element.matches(HEADINGS)) return place === 'lead' && isSameTitle(headingText(element), facts.title) ? '重复标题' : null
-    if (element.matches('table') && isDataTable(element)) return judgeTable(element, place)
     if (element.matches('pre') || !squash(element.textContent)) return null
+    if (place === 'lead' && isRepeated(element)) return '重复标题'
+    if (element.matches(HEADINGS) || element.querySelector(MEDIA)) return element.matches(HEADINGS) ? null : judgeLinks(element, place)
     if (isCodeLabel(element)) return '代码块标签'
-    if (place !== 'middle' && isInterface(element.textContent) && !element.querySelector(MEDIA)) return '界面文字'
-    return place === 'lead' && judgeLead(element) || judgeLinks(element, place)
+    if (place !== 'middle' && isInterface(element.textContent)) return '界面文字'
+    return place === 'lead' && isBreadcrumb(element) ? '面包屑' : judgeLinks(element, place)
   }
 }
 

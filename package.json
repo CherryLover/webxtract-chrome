@@ -1,6 +1,6 @@
 {
   "name": "webxtract-chrome",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -13,6 +13,6 @@
     "esbuild": "0.25.12",
     "jsdom": "26.1.0",
     "marked": "18.4.2",
-    "webxtract": "0.0.3"
+    "webxtract": "0.0.6"
   }
 }

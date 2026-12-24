@@ -15,6 +15,13 @@ export const linkTextOf = element =>
 
 export const linkShareOf = element => weigh(linkTextOf(element)) / Math.max(1, weigh(element.textContent))
 
+// 正文容器自己就标着不可见时（页面还在过渡动画里），标记不可信
+export const isVisible = (element, container) => !element.closest('[data-wx-hidden]') || Boolean(container?.closest('[data-wx-hidden]'))
+
+// 链接指向本页的某个位置
+const pageOf = (href, base) => URL.canParse(href, base) ? new URL(href, base).href.split('#')[0] : null
+export const pointsHere = (link, base) => link.getAttribute('href').includes('#') && pageOf(link.getAttribute('href'), base) === pageOf(base)
+
 /* ---------- 在长文里找一段：先求完全一致，再用首尾定位 ---------- */
 const ANCHOR = 16
 export function findRange(text, key, from = 0) {
