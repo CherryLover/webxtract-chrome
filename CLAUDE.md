@@ -1,11 +1,11 @@
 # webxtract-chrome
 
-点图标 → 读当前页 DOM → 定正文区、去杂项 → webxtract 转换 → 按所选格式（Markdown / JSON）进剪贴板。Manifest V3，无后台、无存储权限。
+点图标 → 读当前页 DOM → 定正文区、去杂项 → webxtract 转换 → 按所选格式（Markdown / JSON）进剪贴板。也可以由命令行触发，结果送回终端。Manifest V3，无存储权限。
 
 ```
 src/
   manifest.json    权限只有 activeTab / scripting / clipboardWrite
-  page.js          当前标签页 → 带标注的快照 → 文章；唯一接触 chrome.* 的地方
+  page.js          标签页 → 带标注的快照，点图标和命令行共用
   article.js       总装：webxtract 跑两遍，得到两种输出和提示语
   json.js          webxtract 的 HTML → JSON，结构见 README
   region/          哪些内容是正文
@@ -17,8 +17,24 @@ src/
     clutter.js       杂项的判据，每条返回理由
     clean.js         按判据清理容器以内，并记录删了什么
     adapt.js         绕开 webxtract 会丢内容的规则
-  popup/           弹窗：popup.html/css/js，preview.js 是 webxtract 的 HTML → 预览
+  popup/           弹窗：popup.html/css/js，preview.js 是 webxtract 的 HTML → 预览，access.js 是命令行开关
+  remote/          命令行触发的抓取，开关打开才工作
+    access.js        开关对应的那组可选权限
+    background.js    service worker：和本机 host 保持连接，分发请求
+    jobs.js          一次抓取：开标签页、排队、离屏提取、关标签页
+    load.js          等网页稳定
+    judge.js         认出错误页、登录页、验证页
+    offscreen.*      service worker 没有 DOMParser，提取在这里跑
   icons/           icon.svg 是源文件，PNG 由它导出
+cli/               命令行，只用 Node 自带模块
+  main.mjs         入口：参数、抓取、子命令
+  help.mjs         命令、选项、退出码的唯一定义，也生成帮助
+  client.mjs       连 socket，发请求，拼回分块
+  host.mjs         Chrome 启动的转发程序
+  text.mjs         socket 上的格式，终端输出过滤
+  setup.mjs        install / uninstall
+  diagnose.mjs     连不上时找出卡在哪一步
+  paths.mjs        文件位置、扩展 ID
 scripts/
   build.mjs              src → dist
   webxtract-region.mjs   esbuild 插件，改 webxtract 的两处内部行为
@@ -28,9 +44,10 @@ test/
   article.test.mjs       本地样本 → Markdown → marked 还原；补丁与原版对照
   clean.test.mjs         杂项要去掉，像杂项的正文要留下
   json.test.mjs          JSON 字段与数量
+  cli.test.mjs           参数、帮助、转发、错误页判断
 ```
 
-依赖方向：`popup → page → article → region / json`。`json.js` 和 `preview.js` 只读 webxtract 转出的 HTML。
+依赖方向：`popup / remote → page、article`，`article → region / json`。`cli` 和插件之间只有消息，没有代码依赖。`json.js` 和 `preview.js` 只读 webxtract 转出的 HTML。
 
 ## 决策
 
@@ -47,6 +64,23 @@ test/
 - **预览的安全边界**：webxtract 的 HTML 来自网页，不可信，只进惰性的 DOMParser 文档；预览按标签名单用 createElement 重建，地址只收 http(s) / mailto。不要改成 innerHTML。
 - **预览懒建**：图片会联网，所以切过去才建，带 `no-referrer` 和 `loading=lazy`。
 - **面板高度 250px**：Chrome 弹窗最高 600px，小窗口更矮，再高会截掉底部按钮。
+
+## 命令行
+
+```
+webxtract-chrome ⇄ ~/.webxtract-chrome/run/<进程号>.sock ⇄ host.mjs ⇄ Native Messaging ⇄ background.js
+```
+
+- **只有三个接口**：打开并提取、提取当前页、状态。不加执行脚本、读 cookie、点击页面之类的能力。
+- **开关就是权限**：不另存状态，权限在就是开。只点图标的人，权限和以前一样。
+- **不固定扩展 ID**：未打包扩展的 ID 由目录算出，`install` 用同一算法得到它，写进 `allowed_origins`。这样不用在清单里放 `key`，已装的插件点刷新就能升级。项目换位置后要重新 `install`。
+- **host 不看内容**：它随 Chrome 启停，只转发。命令断开就通知插件取消，所以 Ctrl+C、强杀都能关掉标签页。
+- **连接就是保活**：Native Messaging 端口开着，service worker 不会休眠。断开后由闹钟半分钟内唤醒重连，命令行会等。
+- **消息分块**：插件发往 host 单条上限 64 MiB，反向 1 MB。正文按 20 万字符切开发送；请求里只有网址。
+- **稳定由后台判断**：后台标签页的计时器会被节流，所以由 service worker 定时去看，不在网页里计时。
+- **node 写绝对路径**：Chrome 启动 host 时 PATH 里没有 node。
+- **诊断只读**：没授权的插件没法说话，`status` 靠读 Chrome 的进程锁和配置里本插件那一条来判断，不写 Chrome 的任何配置。
+- **终端输出过滤控制字符**：网页内容不可信。JSON 里换成转义写法。
 
 ## 每条规则的依据
 
@@ -73,6 +107,7 @@ test/
 
 ## 变更
 
+- 0.5.0 加命令行 `webxtract-chrome`：用自己的 Chrome 打开网址，把正文送回终端。
 - 0.4.0 升级到 webxtract 0.0.6；Markdown 转换交给上游，删掉自己的语法树和转换器；正文区规则按真实页面重新筛过一遍。
 - 0.3.0 清理正文内的按钮、分享、面包屑、目录、推荐等杂项；返回格式可选 Markdown / JSON 并记住；Markdown 去掉作者、日期、链接行。
 - 0.2.0 输出改为 Markdown；弹窗加「原文 / 预览」标签；按正文边界去掉首尾杂项。

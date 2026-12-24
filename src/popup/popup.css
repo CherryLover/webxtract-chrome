@@ -79,6 +79,13 @@ fieldset input { position: absolute; opacity: 0; pointer-events: none; }
 
 /* ---------- 按钮 ---------- */
 footer { display: flex; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* ---------- 命令行开关 ---------- */
+aside { margin-top: 10px; font-size: 12px; }
+aside label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+aside input { margin: 0; accent-color: var(--accent); }
+#access-hint { color: var(--muted); line-height: 1.5; }
+
 button {
   padding: 6px 14px;
   border: 1px solid var(--line);

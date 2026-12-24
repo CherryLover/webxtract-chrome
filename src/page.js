@@ -1,7 +1,6 @@
 /* ============================================================
- * 当前标签页 → 文章；唯一接触 chrome.* 的地方
+ * 标签页 → 带标注的快照。点图标和命令行都从这里读网页
  * ============================================================ */
-import { buildArticle } from './article.js'
 
 // 在网页里执行，必须自包含，不能引用外部变量。
 // 只有活的页面知道元素看不看得见、图片显示多大，所以记在副本上带回来。
@@ -21,14 +20,9 @@ function snapshot() {
   }
 }
 
-async function readActiveTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
-  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: snapshot })
-    .catch(cause => { throw new Error('浏览器不允许扩展读取这个页面', { cause }) })
+export async function runInTab(tabId, func) {
+  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func })
   return result
 }
 
-export async function readArticle() {
-  const page = await readActiveTab()
-  return buildArticle(page).catch(cause => { throw new Error('提取失败', { cause }) })
-}
+export const readPage = tabId => runInTab(tabId, snapshot)

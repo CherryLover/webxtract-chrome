@@ -4,8 +4,9 @@
  * 「原文 / 预览」是两种看法，「Markdown / JSON」是两种输出，
  * 都来自同一次提取，切换时不会重新读网页。
  * ============================================================ */
-import { describe, toFilename } from '../article.js'
-import { readArticle } from '../page.js'
+import { buildArticle, describe, toFilename } from '../article.js'
+import { readPage } from '../page.js'
+import { setUpAccess } from './access.js'
 import { renderPreview } from './preview.js'
 
 const $ = id => document.getElementById(id)
@@ -92,6 +93,13 @@ function showError({ message, cause }) {
   $('detail').textContent = cause?.message ?? ''
 }
 
+async function readArticle() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
+  const page = await readPage(tab.id).catch(cause => { throw new Error('浏览器不允许扩展读取这个页面', { cause }) })
+  return buildArticle(page).catch(cause => { throw new Error('提取失败', { cause }) })
+}
+
+setUpAccess($('access'), $('access-hint'))
 try {
   const article = await readArticle()
   show(article)
